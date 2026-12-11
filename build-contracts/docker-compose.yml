@@ -42,8 +42,17 @@ services:
       TOPIC_NAME: build-contracts.basics.002
   test-basics:
     depends_on:
-    - yolean-kafka-cache
-    build: ./basics
+      yolean-kafka-cache:
+        condition: service_started
+      topic-client-basics-1:
+        condition: service_completed_successfully
+      topic-client-basics-2:
+        condition: service_completed_successfully
+    build:
+      context: ./basics
+      # The image that yolean-kafka-cache builds, not a published one
+      additional_contexts:
+        yolean/node-kafka-cache: service:yolean-kafka-cache
     labels:
       - com.yolean.build-contract
     environment:

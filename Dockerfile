@@ -1,11 +1,11 @@
-FROM yolean/node-kafka:4c2cb3be0aaf192f28d2c69c76d42cd976e4fdfe-root@sha256:5862e4b9b8bc9ff82d75585790298d974ccc7229877980b7628bec8e0ea5c0b4
+FROM ghcr.io/yolean/node-kafka:ee7948919a3b07c001f8af6ec1b88b9958915781-root@sha256:bb34903ada87d753a51549cf604e7f7e46b2da0b1b86d97c30e1b81a7f6b0d56
 
 RUN set -ex; \
   export DEBIAN_FRONTEND=noninteractive; \
   buildDeps=' \
     git \
     build-essential \
-    python \
+    python3 \
     libsasl2-dev \
     libssl-dev \
     zlib1g-dev \
@@ -27,7 +27,7 @@ COPY . .
 
 RUN ./node_modules/.bin/mocha -t 60000 --exit
 
-FROM yolean/node-kafka:4c2cb3be0aaf192f28d2c69c76d42cd976e4fdfe@sha256:5cda73ff66ed31813a2019fbcd865242d1068bc424bad0c6b3e1c4a81d652d64
+FROM ghcr.io/yolean/node-kafka:ee7948919a3b07c001f8af6ec1b88b9958915781@sha256:f608c3b0be5d61a06c42bcca02e6788bee638b4a34d6c0d9600df091617b1cf4
 
 COPY --from=0 /usr/local/lib/node_modules/kafka-cache /usr/local/lib/node_modules/kafka-cache
 
