@@ -18,7 +18,9 @@ const cache = KafkaCache.create({
   // TODO Support resolvers that require batch updates (i.e. update several keys)
   resolver: x => x, // transform your message value before inserting it into the store
   leveldown: memdown(), // an instance of an abstract-leveldown implementation
-  metrics: require('prom-client') // optional, prometheus metrics
+  metrics: require('prom-client'), // optional, prometheus metrics
+  kafkaConfig: {}, // librdkafka properties for every consumer and producer, see below
+  groupIdPrefix: '' // prepended to every consumer group id, see below
 });
 
 cache.onReady(() => {
@@ -39,6 +41,41 @@ cache.onReady(() => {
   });
 });
 ```
+
+### Brokers that require authentication
+
+`kafkaConfig` is applied to every consumer and producer that the cache creates, over kafka-cache's own
+properties. Use it for security and placement, for example SCRAM over TLS and the client's zone:
+
+```js
+const cache = KafkaCache.create({
+  kafkaHost: process.env.KAFKA_BOOTSTRAP,
+  topic: process.env.KAFKA_TOPIC,
+  kafkaConfig: {
+    'security.protocol': 'SASL_SSL', // or SASL_PLAINTEXT
+    'sasl.mechanisms': 'SCRAM-SHA-512',
+    'sasl.username': process.env.KAFKA_USERNAME,
+    'sasl.password': process.env.KAFKA_PASSWORD,
+    // The CA that signed the broker certificate, PEM; leave out to use the system's CAs
+    ...(process.env.KAFKA_CA_PEM ? { 'ssl.ca.pem': process.env.KAFKA_CA_PEM } : {}),
+    // Brokers with a replica selector serve fetches from a replica in this zone
+    ...(process.env.POD_ZONE ? { 'client.rack': process.env.POD_ZONE } : {})
+  },
+  groupIdPrefix: 'my-namespace.my-service.'
+});
+```
+
+`kafkaConfig` can not set `group.id`, `metadata.broker.list` or `bootstrap.servers`:
+use `groupIdPrefix` and `kafkaHost`. Values of properties such as `sasl.password` are redacted
+from kafka-cache's logs.
+
+The cache's consumers use these group ids, each prefixed with `groupIdPrefix` as is:
+
+- `check-topic-exists` and `query-topic-offset-from-timestamp`, for the offset lookups at start
+- `node-kafka-cache_` followed by the env `KAFKA_CACHE_GROUP_SUFFIX`, for the stream
+
+With ACLs that grant consumer groups by prefix, set `groupIdPrefix` to the granted prefix,
+including the separator. Without it the group ids are the same as in earlier versions.
 
 ## Sample data model
 
