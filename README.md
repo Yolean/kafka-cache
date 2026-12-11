@@ -66,7 +66,8 @@ const cache = KafkaCache.create({
 ```
 
 `kafkaConfig` can not set `group.id`, `metadata.broker.list` or `bootstrap.servers`:
-use `groupIdPrefix` and `kafkaHost`. Values of properties such as `sasl.password` are redacted
+use `groupIdPrefix` and `kafkaHost`. Its `compression.codec` and `message.max.bytes` win over
+`writeCompression` and `writeMaxBytesUncompressed`. The producer's acks are always all (-1). Values of properties such as `sasl.password` are redacted
 from kafka-cache's logs.
 
 The cache's consumers use these group ids, each prefixed with `groupIdPrefix` as is:

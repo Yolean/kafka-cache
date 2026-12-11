@@ -109,6 +109,13 @@ describe('kafka client options', function () {
     });
   });
 
+  it('uses the defaults for options given as undefined', async function () {
+    await createReadyCache({ kafkaConfig: undefined, groupIdPrefix: undefined });
+
+    expect(stream.lastCall.args[1]).to.equal('node-kafka-cache_pod-1');
+    expect(stream.lastCall.args[2]).to.deep.equal({ 'metadata.broker.list': 'kafka:9092', 'fetch.wait.max.ms': 50 });
+  });
+
   it('rejects a kafkaConfig that is not an object', function () {
     expect(() => KafkaCache.create({ topic: 'ns.app.001', kafkaConfig: 'security.protocol=SASL_SSL', log })).to.throw('kafkaConfig');
   });
@@ -118,12 +125,18 @@ describe('kafka client options', function () {
   });
 
   it('redacts credentials from client configs before they are logged', function () {
-    const redacted = redact(Object.assign({ 'ssl.key.pem': 'key', 'ssl.key.password': 'pw', 'sasl.oauthbearer.client.secret': 's' }, securityConfig));
+    const redacted = redact(Object.assign({
+      'ssl.key.pem': 'key',
+      'ssl.key.password': 'pw',
+      'sasl.oauthbearer.client.secret': 's',
+      'sasl.oauthbearer.assertion.private.key.passphrase': 'p'
+    }, securityConfig));
 
     expect(redacted['sasl.password']).to.equal('[redacted]');
     expect(redacted['ssl.key.pem']).to.equal('[redacted]');
     expect(redacted['ssl.key.password']).to.equal('[redacted]');
     expect(redacted['sasl.oauthbearer.client.secret']).to.equal('[redacted]');
+    expect(redacted['sasl.oauthbearer.assertion.private.key.passphrase']).to.equal('[redacted]');
     expect(redacted['sasl.username']).to.equal('ns.app');
     expect(redacted['ssl.ca.pem']).to.equal(securityConfig['ssl.ca.pem']);
     expect(securityConfig['sasl.password']).to.equal('not-a-real-password');
