@@ -75,8 +75,8 @@ The cache's consumers use these group ids, each prefixed with `groupIdPrefix` as
 - `check-topic-exists` and `query-topic-offset-from-timestamp`, for the offset lookups at start
 - `node-kafka-cache_` followed by the env `KAFKA_CACHE_GROUP_SUFFIX`, for the stream
 
-With ACLs that grant consumer groups by prefix, set `groupIdPrefix` to the granted prefix,
-including the separator. Without it the group ids are the same as in earlier versions.
+With ACLs that grant consumer groups by prefix, set `groupIdPrefix` to the granted prefix
+followed by a separator: for the grant `my-namespace.my-service`, `my-namespace.my-service.`. Without it the group ids are the same as in earlier versions.
 
 ## Sample data model
 

@@ -116,6 +116,11 @@ describe('kafka client options', function () {
     expect(stream.lastCall.args[2]).to.deep.equal({ 'metadata.broker.list': 'kafka:9092', 'fetch.wait.max.ms': 50 });
   });
 
+  it('rejects a kafkaConfig property without a value, such as from an unset env', function () {
+    expect(() => KafkaCache.create({ topic: 'ns.app.001', kafkaConfig: { 'sasl.username': undefined }, log })).to.throw('sasl.username');
+    expect(() => KafkaCache.createKafkaWrite({ topic: 'ns.app.001', kafkaConfig: { 'ssl.ca.pem': null }, log })).to.throw('ssl.ca.pem');
+  });
+
   it('rejects a kafkaConfig that is not an object', function () {
     expect(() => KafkaCache.create({ topic: 'ns.app.001', kafkaConfig: 'security.protocol=SASL_SSL', log })).to.throw('kafkaConfig');
   });
