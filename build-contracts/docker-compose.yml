@@ -74,14 +74,14 @@ services:
       - zookeeper
       - kafka
     environment:
-      TOPIC_NAME: build-contracts.basics.001
+      TOPIC_NAME: build-contract.basics.001
   topic-client-basics-2:
     image: solsson/kafka-topic-client
     links:
       - zookeeper
       - kafka
     environment:
-      TOPIC_NAME: build-contracts.basics.002
+      TOPIC_NAME: build-contract.basics.002
   test-basics:
     depends_on:
       yolean-kafka-cache:
