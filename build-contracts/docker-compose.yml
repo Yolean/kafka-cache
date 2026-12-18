@@ -26,24 +26,75 @@ services:
     -   log.dirs=/var/lib/kafka/data/topics
     - --override
     -   auto.create.topics.enable=true
+  # Authenticates clients with SCRAM on 9095 and authorizes them with ACLs.
+  # 9092 is for kafka-sasl-setup only, as the super user ANONYMOUS.
+  kafka-sasl:
+    image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+    hostname: kafka-sasl
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-sasl:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,CLIENT://:9095
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-sasl:9092,CLIENT://kafka-sasl:9095
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,CLIENT:SASL_PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_SASL_ENABLED_MECHANISMS: SCRAM-SHA-512
+      KAFKA_LISTENER_NAME_CLIENT_SCRAM___SHA___512_SASL_JAAS_CONFIG: org.apache.kafka.common.security.scram.ScramLoginModule required;
+      KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+      KAFKA_SUPER_USERS: User:ANONYMOUS
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: -Xmx512m -Xms512m
+  # A user with READ and WRITE on one topic and READ on the consumer groups prefixed "ns.app."
+  kafka-sasl-setup:
+    image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+    depends_on:
+    - kafka-sasl
+    working_dir: /opt/kafka/bin
+    entrypoint:
+    - bash
+    - -ec
+    - |
+      timeout 120 bash -c 'until ./kafka-topics.sh --bootstrap-server kafka-sasl:9092 --list >/dev/null 2>&1; do sleep 1; done'
+      ./kafka-configs.sh --bootstrap-server kafka-sasl:9092 --alter --add-config 'SCRAM-SHA-512=[iterations=8192,password=build-contract-secret]' --entity-type users --entity-name ns.app
+      ./kafka-topics.sh --bootstrap-server kafka-sasl:9092 --create --if-not-exists --topic ns.app.cache.001 --partitions 1
+      ./kafka-acls.sh --bootstrap-server kafka-sasl:9092 --add --allow-principal User:ns.app --operation Read --operation Write --operation Describe --topic ns.app.cache.001
+      ./kafka-acls.sh --bootstrap-server kafka-sasl:9092 --add --allow-principal User:ns.app --operation Read --resource-pattern-type prefixed --group ns.app.
   topic-client-basics-1:
     image: solsson/kafka-topic-client
     links:
       - zookeeper
       - kafka
     environment:
-      TOPIC_NAME: build-contracts.basics.001
+      TOPIC_NAME: build-contract.basics.001
   topic-client-basics-2:
     image: solsson/kafka-topic-client
     links:
       - zookeeper
       - kafka
     environment:
-      TOPIC_NAME: build-contracts.basics.002
+      TOPIC_NAME: build-contract.basics.002
   test-basics:
     depends_on:
-    - yolean-kafka-cache
-    build: ./basics
+      yolean-kafka-cache:
+        condition: service_started
+      topic-client-basics-1:
+        condition: service_completed_successfully
+      topic-client-basics-2:
+        condition: service_completed_successfully
+    build:
+      context: ./basics
+      # The image that yolean-kafka-cache builds, not a published one
+      additional_contexts:
+        yolean/node-kafka-cache: service:yolean-kafka-cache
     labels:
       - com.yolean.build-contract
     environment:
@@ -53,16 +104,24 @@ services:
       - zookeeper
   itest:
     depends_on:
-    - yolean-kafka-cache
+      yolean-kafka-cache:
+        condition: service_started
+      kafka-sasl-setup:
+        condition: service_completed_successfully
     build: ../
     labels:
       - com.yolean.build-contract
     links:
       - kafka
       - zookeeper
+      - kafka-sasl
     working_dir: /usr/src/yolean-kafka-cache
     environment:
       KAFKA_CACHE_GROUP_SUFFIX: itest-foo-bar-12345
+      KAFKA_SASL_BOOTSTRAP: kafka-sasl:9095
+      KAFKA_SASL_USERNAME: ns.app
+      KAFKA_SASL_PASSWORD: build-contract-secret
+      KAFKA_SASL_TOPIC: ns.app.cache.001
     entrypoint:
       - npm
       - run
